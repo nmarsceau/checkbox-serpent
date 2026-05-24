@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>Checkbox Serpent</title>
+		<meta name="description" content="A checkbox-grid serpent game for the web.">
+		<meta name="author" content="Nick Marsceau">
+		<link rel="icon" href="data:image/svg+xml;utf8,<svg height='21' viewBox='0 0 21 21' width='21' xmlns='http://www.w3.org/2000/svg'><rect x='3' y='3' width='15' height='15' rx='2' fill='none' stroke='currentColor' stroke-width='2'/><path d='m6 10 3 3 6-7' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+		<style>
+			:root {
+				--page: #f7f4ed;
+				--ink: #222831;
+				--muted: #5c6470;
+				--line: #d5d0c6;
+				--panel: #fffdf8;
+				--serpent: #177245;
+				--fruit: #d62f43;
+				--focus: #2962ff;
+				--levelColor: #d62f43;
+			}
+
+			* {
+				box-sizing: border-box;
+			}
+
+			html,
+			body {
+				margin: 0;
+				min-height: 100%;
+			}
+
+			body {
+				background: var(--page);
+				color: var(--ink);
+				font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+			}
+
+			button {
+				align-items: center;
+				border: 1px solid var(--ink);
+				border-radius: 6px;
+				background: var(--ink);
+				color: white;
+				cursor: pointer;
+				display: inline-flex;
+				gap: 0.5rem;
+				justify-content: center;
+				font: inherit;
+				min-height: 2.5rem;
+				padding: 0.55rem 0.85rem;
+			}
+
+			button.secondary {
+				background: var(--panel);
+				color: var(--ink);
+			}
+
+			button[hidden] {
+				display: none;
+			}
+
+			.shortcut {
+				border: 1px solid currentColor;
+				border-radius: 4px;
+				font: inherit;
+				font-size: 0.72em;
+				line-height: 1;
+				opacity: 0.72;
+				padding: 0.16rem 0.28rem;
+			}
+
+			button:focus-visible,
+			.cell:focus-visible {
+				outline: 3px solid var(--focus);
+				outline-offset: 2px;
+			}
+
+			.pageContainer {
+				display: grid;
+				grid-template-rows: auto minmax(0, 1fr);
+				gap: 1rem;
+				min-height: 100svh;
+				padding: clamp(0.75rem, 2.5vw, 1.5rem);
+			}
+
+			.header {
+				display: grid;
+				gap: 0.85rem;
+			}
+
+			.titleRow,
+			.statusRow {
+				align-items: center;
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.75rem 1rem;
+				justify-content: space-between;
+			}
+
+			h1 {
+				font-size: clamp(1.7rem, 6vw, 3.5rem);
+				line-height: 0.95;
+				margin: 0;
+			}
+
+			.about,
+			.message {
+				color: var(--muted);
+				margin: 0;
+			}
+
+			.controls {
+				align-items: center;
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.5rem;
+			}
+
+			.levelBadge {
+				align-items: center;
+				color: var(--ink);
+				display: inline-flex;
+				gap: 0.28rem;
+				font-family: "Trebuchet MS", ui-rounded, system-ui, sans-serif;
+				font-size: clamp(1.05rem, 4vw, 1.6rem);
+				font-weight: 900;
+				line-height: 1;
+				order: -1;
+				padding: 0 0.15rem;
+				margin-right: 0.8rem;
+				transition: color 180ms ease, transform 180ms ease;
+				white-space: nowrap;
+			}
+
+			.levelNumber {
+				color: var(--levelColor);
+				font-size: clamp(1.55rem, 5vw, 2.65rem);
+				text-shadow:
+					0.04em 0.04em 0 var(--panel),
+					0.08em 0.08em 0 rgb(34 40 49 / 14%);
+			}
+
+			.gameShell {
+				display: grid;
+				min-height: 0;
+				place-items: center;
+			}
+
+			.boardStage {
+				display: grid;
+				position: relative;
+			}
+
+			.board {
+				--columns: 10;
+				--rows: 10;
+				--gridGap: 3px;
+				--columnGaps: 27px;
+				--rowGaps: 27px;
+				--cellSize: min(
+					calc((100vw - 2rem - var(--columnGaps)) / var(--columns)),
+					calc((100svh - 13rem - var(--rowGaps)) / var(--rows)),
+					2.1rem
+				);
+
+				display: grid;
+				grid-template-columns: repeat(var(--columns), var(--cellSize));
+				grid-template-rows: repeat(var(--rows), var(--cellSize));
+				gap: var(--gridGap);
+				touch-action: none;
+			}
+
+			.boardOverlay {
+				align-items: center;
+				background: rgb(247 244 237 / 68%);
+				backdrop-filter: blur(1px);
+				display: flex;
+				inset: -0.35rem;
+				justify-content: center;
+				pointer-events: none;
+				position: absolute;
+			}
+
+			.boardOverlay[hidden] {
+				display: none;
+			}
+
+			.readyIcon,
+			.pauseIcon {
+				align-items: center;
+				background: rgb(34 40 49 / 86%);
+				border: 2px solid var(--panel);
+				border-radius: 8px;
+				box-shadow: 0 0.65rem 1.5rem rgb(34 40 49 / 22%);
+				display: flex;
+				gap: clamp(0.45rem, 2vw, 0.8rem);
+				height: clamp(4.25rem, 18vw, 7rem);
+				justify-content: center;
+				width: clamp(4.75rem, 20vw, 7.75rem);
+			}
+
+			.readyIcon::before {
+				border-bottom: clamp(1.15rem, 5vw, 2rem) solid transparent;
+				border-left: clamp(1.75rem, 7vw, 3rem) solid var(--panel);
+				border-top: clamp(1.15rem, 5vw, 2rem) solid transparent;
+				content: "";
+				margin-left: 0.35rem;
+			}
+
+			.pauseIcon::before,
+			.pauseIcon::after {
+				background: var(--panel);
+				border-radius: 3px;
+				content: "";
+				height: 62%;
+				width: 18%;
+			}
+
+			.winOverlay,
+			.loseOverlay {
+				background: rgb(247 244 237 / 78%);
+				backdrop-filter: blur(2px);
+			}
+
+			.resultCard {
+				align-items: center;
+				background: rgb(34 40 49 / 88%);
+				border: 2px solid var(--panel);
+				border-radius: 8px;
+				box-shadow: 0 0.85rem 2rem rgb(34 40 49 / 24%);
+				color: var(--panel);
+				display: flex;
+				flex-direction: column;
+				gap: 0.65rem;
+				justify-content: center;
+				min-height: clamp(7.5rem, 28vw, 11rem);
+				padding: clamp(1rem, 4vw, 1.75rem);
+				width: clamp(8.5rem, 38vw, 13rem);
+			}
+
+			.resultIcon {
+				filter: drop-shadow(0 0.2rem 0 rgb(0 0 0 / 16%));
+				height: clamp(3.25rem, 13vw, 5rem);
+				width: clamp(3.25rem, 13vw, 5rem);
+			}
+
+			.trophyIcon {
+				color: #f5bd22;
+			}
+
+			.loseIcon {
+				color: #ef3340;
+			}
+
+			.resultText {
+				color: var(--panel);
+				font-family: "Trebuchet MS", ui-rounded, system-ui, sans-serif;
+				font-size: clamp(1.2rem, 5vw, 2rem);
+				font-weight: 900;
+				line-height: 1;
+				margin: 0;
+				text-align: center;
+			}
+
+			.cell {
+				appearance: none;
+				background: var(--panel);
+				border: 1px solid var(--line);
+				border-radius: 3px;
+				display: block;
+				height: var(--cellSize);
+				margin: 0;
+				width: var(--cellSize);
+			}
+
+			.cell:checked {
+				background: var(--serpent);
+				border-color: var(--serpent);
+				box-shadow: inset 0 0 0 4px var(--panel);
+			}
+
+			.cell[data-fruit="true"] {
+				background: var(--fruit);
+				border-color: var(--fruit);
+				box-shadow: inset 0 0 0 4px var(--panel);
+			}
+
+			.cell[data-new="true"] {
+				animation: popIn 160ms ease-out;
+			}
+
+			.message {
+				font-weight: 700;
+				min-height: 1.25rem;
+			}
+
+			.visuallyHidden {
+				clip: rect(0 0 0 0);
+				clip-path: inset(50%);
+				height: 1px;
+				overflow: hidden;
+				position: absolute;
+				white-space: nowrap;
+				width: 1px;
+			}
+
+			@keyframes popIn {
+				from {
+					opacity: 0;
+					transform: scale(0.35);
+				}
+			}
+
+			@media (max-width: 42rem) {
+				.shortcut {
+					display: none;
+				}
+
+				.controls {
+					padding-right: clamp(0.35rem, 2.5vw, 0.75rem);
+					width: 100%;
+				}
+
+				.levelBadge {
+					margin-left: auto;
+					margin-right: 0;
+					order: 0;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main class="pageContainer">
+			<header class="header">
+				<div class="titleRow">
+					<div>
+						<h1>Checkbox Serpent</h1>
+						<p class="about">Guide the serpent through the array of checkboxes to eat fruits and outgrow the board.</p>
+					</div>
+					<div class="controls">
+						<button id="startButton" type="button" aria-keyshortcuts="ArrowUp ArrowRight ArrowDown ArrowLeft W A S D"><span id="startButtonLabel">Start</span><kbd id="startButtonShortcut" class="shortcut">Arrows/WASD</kbd></button>
+						<button id="pauseButton" class="secondary" type="button" aria-keyshortcuts="Escape"><span>Pause</span><kbd class="shortcut">Esc</kbd></button>
+						<button id="resetButton" class="secondary" type="button" aria-keyshortcuts="R"><span>Reset</span><kbd class="shortcut">R</kbd></button>
+						<output id="levelBadge" class="levelBadge" aria-live="polite">Lvl <span id="levelNumber" class="levelNumber">1</span></output>
+					</div>
+				</div>
+				<div class="statusRow visuallyHidden" aria-live="polite">
+					<div id="message" class="message">Ready</div>
+				</div>
+				<noscript>
+					<p class="message">JavaScript is required for Checkbox Serpent.</p>
+				</noscript>
+			</header>
+			<section class="gameShell" aria-label="Game board">
+				<div class="boardStage">
+					<div id="board" class="board"></div>
+					<div id="readyOverlay" class="boardOverlay" hidden aria-hidden="true">
+						<div class="readyIcon"></div>
+					</div>
+					<div id="pauseOverlay" class="boardOverlay" hidden aria-hidden="true">
+						<div class="pauseIcon"></div>
+					</div>
+					<div id="winOverlay" class="boardOverlay winOverlay" hidden aria-hidden="true">
+						<div class="resultCard">
+							<svg class="resultIcon trophyIcon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+								<path fill="currentColor" d="M18 8h28v8h10v6c0 10.5-6.7 17.4-16.3 18.7A14 14 0 0 1 36 46.4V52h10v6H18v-6h10v-5.6a14 14 0 0 1-3.7-5.7C14.7 39.4 8 32.5 8 22v-6h10V8Zm0 14h-4c0 5.7 2.7 9.8 7 11.7A28.5 28.5 0 0 1 18 22Zm28 0a28.5 28.5 0 0 1-3 11.7c4.3-1.9 7-6 7-11.7h-4Z"/>
+							</svg>
+							<p class="resultText">You win</p>
+						</div>
+					</div>
+					<div id="loseOverlay" class="boardOverlay loseOverlay" hidden aria-hidden="true">
+						<div class="resultCard">
+							<svg class="resultIcon loseIcon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+								<path fill="currentColor" d="M32 6 4 56h56L32 6Zm-3 17h6v17h-6V23Zm0 22h6v6h-6v-6Z"/>
+							</svg>
+							<p class="resultText">Game over</p>
+						</div>
+					</div>
+				</div>
+			</section>
+		</main>
+		<script type="module">
+			import { Serpent } from "./serpent.js"
+
+			const game = new Serpent()
+			const board = document.querySelector("#board")
+			const readyOverlay = document.querySelector("#readyOverlay")
+			const pauseOverlay = document.querySelector("#pauseOverlay")
+			const winOverlay = document.querySelector("#winOverlay")
+			const loseOverlay = document.querySelector("#loseOverlay")
+			const startButton = document.querySelector("#startButton")
+			const startButtonLabel = document.querySelector("#startButtonLabel")
+			const startButtonShortcut = document.querySelector("#startButtonShortcut")
+			const pauseButton = document.querySelector("#pauseButton")
+			const resetButton = document.querySelector("#resetButton")
+			const levelBadge = document.querySelector("#levelBadge")
+			const levelNumber = document.querySelector("#levelNumber")
+			const message = document.querySelector("#message")
+			const levelColors = ["#d62f43", "#008f7a", "#7a3bd1", "#d97706"]
+			const directionKeys = {
+				ArrowUp: "ArrowUp",
+				ArrowRight: "ArrowRight",
+				ArrowDown: "ArrowDown",
+				ArrowLeft: "ArrowLeft",
+				w: "ArrowUp",
+				d: "ArrowRight",
+				s: "ArrowDown",
+				a: "ArrowLeft",
+			}
+
+			let renderedWidth = 0
+			let renderedHeight = 0
+			let touchStart = null
+
+			function pointKey(point) {
+				return `${point.x},${point.y}`
+			}
+
+			function render(state) {
+				const serpent = new Set(state.serpent.map(pointKey))
+				const fruits = new Set(state.fruits.map(pointKey))
+				const sizeChanged = renderedWidth !== state.dimensions.width || renderedHeight !== state.dimensions.height
+
+				if (sizeChanged) {
+					renderBoard(state)
+				}
+
+				for (const cell of board.children) {
+					const key = `${cell.dataset.x},${cell.dataset.y}`
+					const hasSerpent = serpent.has(key)
+					const hasFruit = fruits.has(key)
+					cell.checked = hasSerpent || hasFruit
+					cell.dataset.fruit = hasFruit ? "true" : "false"
+					cell.setAttribute("aria-label", hasFruit ? "Fruit" : hasSerpent ? "Serpent" : "Empty")
+				}
+
+				levelNumber.textContent = state.level
+				levelBadge.style.setProperty("--levelColor", levelColors[(state.level - 1) % levelColors.length])
+				message.textContent = statusMessage(state)
+				startButton.hidden = state.status !== "ready" && state.status !== "paused"
+				startButton.disabled = state.status !== "ready" && state.status !== "paused"
+				startButtonLabel.textContent = state.status === "paused" ? "Resume" : "Start"
+				startButtonShortcut.textContent = state.status === "paused" ? "Esc" : "Arrows/WASD"
+				startButton.setAttribute("aria-keyshortcuts", state.status === "paused" ? "Escape" : "ArrowUp ArrowRight ArrowDown ArrowLeft W A S D")
+				pauseButton.hidden = state.status !== "running"
+				pauseButton.disabled = state.status !== "running"
+				readyOverlay.hidden = state.status !== "ready"
+				pauseOverlay.hidden = state.status !== "paused"
+				winOverlay.hidden = state.status !== "won"
+				loseOverlay.hidden = state.status !== "lost"
+			}
+
+			function renderBoard(state) {
+				const oldCells = new Set([...board.children].map((cell) => `${cell.dataset.x},${cell.dataset.y}`))
+				board.style.setProperty("--columns", state.dimensions.width)
+				board.style.setProperty("--rows", state.dimensions.height)
+				board.style.setProperty("--columnGaps", `${(state.dimensions.width - 1) * 3}px`)
+				board.style.setProperty("--rowGaps", `${(state.dimensions.height - 1) * 3}px`)
+				board.textContent = ""
+
+				for (let y = 0; y < state.dimensions.height; y += 1) {
+					for (let x = 0; x < state.dimensions.width; x += 1) {
+						const cell = document.createElement("input")
+						const key = `${x},${y}`
+						cell.className = "cell"
+						cell.type = "checkbox"
+						cell.tabIndex = -1
+						cell.dataset.x = x
+						cell.dataset.y = y
+						cell.dataset.new = oldCells.has(key) ? "false" : "true"
+						cell.addEventListener("click", (event) => event.preventDefault())
+						board.appendChild(cell)
+					}
+				}
+
+				renderedWidth = state.dimensions.width
+				renderedHeight = state.dimensions.height
+			}
+
+			function statusMessage(state) {
+				const messages = {
+					ready: "Ready",
+					running: "Running",
+					paused: "Paused",
+					expanding: "Expanding",
+					lost: "Game over",
+					won: "You win",
+				}
+				return messages[state.status] ?? state.status
+			}
+
+			function handleDirection(direction) {
+				const wasReady = game.state.status === "ready"
+				const actions = {
+					ArrowUp: () => game.directionUp(),
+					ArrowRight: () => game.directionRight(),
+					ArrowDown: () => game.directionDown(),
+					ArrowLeft: () => game.directionLeft(),
+				}
+
+				if (actions[direction]) {
+					actions[direction]()
+					if (wasReady) {
+						game.start()
+					}
+				}
+			}
+
+			function togglePause() {
+				const { status } = game.state
+				if (status === "running") {
+					game.pause()
+				} else if (status === "paused") {
+					game.start()
+				}
+			}
+
+			startButton.addEventListener("click", () => game.start())
+			pauseButton.addEventListener("click", togglePause)
+			resetButton.addEventListener("click", () => {
+				game.reset()
+			})
+
+			window.addEventListener("keydown", (event) => {
+				const direction = directionKeys[event.key] ?? directionKeys[event.key.toLowerCase()]
+
+				if (direction && !event.altKey && !event.ctrlKey && !event.metaKey) {
+					event.preventDefault()
+					handleDirection(direction)
+				} else if (event.key === "Escape" && !event.repeat) {
+					event.preventDefault()
+					togglePause()
+				} else if (event.key.toLowerCase() === "r" && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey) {
+					event.preventDefault()
+					game.reset()
+				}
+			})
+
+			board.addEventListener("pointerdown", (event) => {
+				touchStart = { x: event.clientX, y: event.clientY }
+			})
+
+			board.addEventListener("pointerup", (event) => {
+				if (!touchStart) {
+					return
+				}
+
+				const dx = event.clientX - touchStart.x
+				const dy = event.clientY - touchStart.y
+				touchStart = null
+
+				if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) {
+					return
+				}
+
+				if (Math.abs(dx) > Math.abs(dy)) {
+					handleDirection(dx > 0 ? "ArrowRight" : "ArrowLeft")
+				} else {
+					handleDirection(dy > 0 ? "ArrowDown" : "ArrowUp")
+				}
+			})
+
+			game.addEventListener("state-change", (event) => render(event.detail))
+			render(game.state)
+		</script>
+	</body>
+</html>

@@ -1,0 +1,14 @@
+{
+	"name": "checkbox-serpent",
+	"version": "1.0.0",
+	"description": "This is an online game of Checkbox Serpent built using checkboxes.",
+	"type": "module",
+	"main": "index.html",
+	"scripts": {
+		"start": "npx http-server . -p 8080",
+		"dev": "npm run start",
+		"test": "echo \"Error: no test specified\" && exit 1"
+	},
+	"author": "Nicolas Marsceau",
+	"license": "Apache-2.0"
+}
